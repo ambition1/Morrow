@@ -1,3 +1,4 @@
+import { DocumentCalendar } from './DocumentCalendar';
 import { InlineDate } from './InlineDate';
 import { Extension } from '@tiptap/core';
 import type { AnyExtension } from '@tiptap/core';
@@ -113,6 +114,7 @@ export function createExtensions(options: ExtensionOptions): AnyExtension[] {
     Columns,
     Column,
     TableOfContents,
+    DocumentCalendar,
     InlineDate,
     DateMention.configure({ openDate: options.openDate, findPages: options.findPages }),
     Details.configure({ persist: true, HTMLAttributes: { class: 'toggle' } }),

@@ -1,3 +1,4 @@
+import { calendarEntryLabel, readCalendarEntries } from './documentCalendar';
 import { inlineDateText, inlineDateValue } from './inlineDate';
 import {
   normalizeBackground,
@@ -371,6 +372,25 @@ export function docToHtml(doc: DocNode, context: RenderContext): string {
       case 'blockMath': {
         const latex = String(node.attrs?.latex ?? '');
         return `<div class="math-block">${context.renderMath ? context.renderMath(latex, true) : `<pre>${escape(latex)}</pre>`}</div>`;
+      }
+      case 'documentCalendar': {
+        /** 静态站点按日期呈现已保存的日程与随记。 */
+        const entries = [...(readCalendarEntries(node.attrs?.entries) ?? [])].sort((a, b) =>
+          calendarEntryLabel(a).localeCompare(calendarEntryLabel(b)),
+        );
+        return entries.length
+          ? '<ul>' +
+              entries
+                .map(
+                  (entry) =>
+                    '<li>' +
+                    escape(calendarEntryLabel(entry)) +
+                    (entry.note ? '<br>' + escape(entry.note).replace(/\n/g, '<br>') : '') +
+                    '</li>',
+                )
+                .join('') +
+              '</ul>'
+          : '';
       }
       case 'rawBlock':
         return `<pre class="raw">${escape(String(node.attrs?.text ?? ''))}</pre>`;

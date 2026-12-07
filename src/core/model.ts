@@ -224,6 +224,7 @@ export const KNOWN_NODE_TYPES = new Set([
   'inlineMath',
   'blockMath',
   'rawBlock',
+  'documentCalendar',
   'columns',
   'column',
   'tableOfContents',

@@ -45,6 +45,34 @@ export const en = {
     protecting: 'Protecting local draft',
   },
 
+  documentCalendar: {
+    titleBlock: 'Calendar',
+    add: 'New entry',
+    addOn: 'Add entry on {date}',
+    edit: 'Edit entry',
+    details: 'Entry details',
+    previous: 'Previous month',
+    next: 'Next month',
+    kind: 'Entry type',
+    event: 'Event',
+    note: 'Note',
+    title: 'Title',
+    date: 'Date',
+    start: 'Start time',
+    end: 'End time',
+    description: 'Notes',
+    allDay: 'All day',
+    dayCount: '{date}, {count} entries',
+    dayCountOne: '{date}, {count} entry',
+    empty: 'No entries on this day.',
+    confirmDelete: 'Delete this entry?',
+    error: {
+      title: 'Enter a title.',
+      date: 'Choose a valid date.',
+      time: 'Enter a start time before the end time.',
+      changed: 'This entry changed or is no longer editable. Close the panel and try again.',
+    },
+  },
   inlineDate: {
     picker: 'Date and time',
     pickDate: 'Choose date',
@@ -730,6 +758,11 @@ export const en = {
       more: 'More',
     },
     items: {
+      calendar: {
+        title: 'Calendar',
+        description: 'Keep events and notes in this document',
+        keywords: 'calendar month events schedule agenda',
+      },
       gallery: { title: 'Gallery', description: 'Group multiple images', keywords: 'gallery album photos' },
       pageCard: {
         title: 'Note card',

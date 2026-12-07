@@ -1,3 +1,4 @@
+import { calendarEntryLabel, readCalendarEntries } from './documentCalendar';
 import { inlineDateText } from './inlineDate';
 import { KNOWN_MARK_TYPES, KNOWN_NODE_TYPES, MAX_DOC_DEPTH, MAX_DOC_NODES } from './model';
 import type { DocNode } from './model';
@@ -92,6 +93,10 @@ export function docToPlainText(doc: DocNode): string {
       for (const key of ['title', 'description', 'href']) {
         if (typeof node.attrs?.[key] === 'string') lines.push(String(node.attrs[key]));
       }
+    if (node.type === 'documentCalendar') {
+      for (const entry of readCalendarEntries(node.attrs?.entries) ?? [])
+        lines.push(calendarEntryLabel(entry), entry.note);
+    }
     if (node.type === 'rawBlock' && node.attrs?.text) lines.push(String(node.attrs.text));
     if (node.type === 'blockMath' && node.attrs?.latex) lines.push(String(node.attrs.latex));
     // canvases are searched by the words on their cards

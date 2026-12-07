@@ -1,4 +1,5 @@
 import { inlineDateValue } from '../inlineDate';
+import { DOCUMENT_CALENDAR_FENCE, parseDocumentCalendar } from '../documentCalendar';
 import { metadataMarker, restoreBlockMetadata } from '../blockMetadata';
 import MarkdownIt from 'markdown-it';
 import type { StateBlock, StateInline, Token } from 'markdown-it';
@@ -270,6 +271,15 @@ export function markdownToDoc(source: string, options: ParseOptions = {}): DocNo
       case 'code_block': {
         const code = token.content.replace(/\n$/, '');
         const language = token.info.trim().split(/\s+/)[0] ?? '';
+        // 无法识别的日历围栏仍保留为普通代码块。
+        if (token.type === 'fence' && token.info.trim() === DOCUMENT_CALENDAR_FENCE) {
+          /** 有效记录可以恢复成独立日历块。 */
+          const entries = parseDocumentCalendar(code);
+          if (entries) {
+            push({ type: 'documentCalendar', attrs: { entries } });
+            break;
+          }
+        }
         push({
           type: 'codeBlock',
           attrs: { language: language || null },

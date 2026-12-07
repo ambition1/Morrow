@@ -1,3 +1,4 @@
+import { calendarPayload, DOCUMENT_CALENDAR_FENCE } from '../documentCalendar';
 import { inlineDateText, inlineDateValue } from '../inlineDate';
 import { withBlockMetadata } from '../blockMetadata';
 import { normalizeBookmarkHref } from '../blockAppearance';
@@ -100,6 +101,8 @@ function baseBlock(node: DocNode, options: SerializeOptions): string | null {
       const language = typeof node.attrs?.language === 'string' ? node.attrs.language : '';
       return `${fence}${language}\n${code}\n${fence}`;
     }
+    case 'documentCalendar':
+      return '```' + DOCUMENT_CALENDAR_FENCE + '\n' + calendarPayload(node.attrs?.entries ?? []) + '\n```';
     case 'blockMath':
       return `$$\n${String(node.attrs?.latex ?? '').trim()}\n$$`;
     case 'rawBlock':

@@ -5,6 +5,7 @@ import { PluginKey } from '@tiptap/pm/state';
 import Suggestion from '@tiptap/suggestion';
 import {
   CalendarDays,
+  CalendarRange,
   Images,
   FileText,
   Globe,
@@ -377,6 +378,18 @@ export const BLOCK_ITEMS: BlockItem[] = [
         .run(),
   },
   {
+    id: 'calendar',
+    title: 'Calendar',
+    description: 'Keep events and notes in this document',
+    icon: CalendarRange,
+    keywords: 'calendar month events schedule agenda 日历 日程 月历',
+    // 以斜杠的位置为准，点击菜单后即使编辑器失焦也不会把日历移到其他段落。
+    run: (editor, range) =>
+      chain(editor, range)
+        .insertContentAt(range.from, [{ type: 'documentCalendar' }, { type: 'paragraph' }])
+        .run(),
+  },
+  {
     id: 'date',
     title: 'Date',
     description: 'Display a date and optional time in this document',
@@ -443,7 +456,7 @@ const FORMAT_IDS = [
   'divider',
 ];
 /** 内容区使用双列短标签，图册与普通图片分开。 */
-const CONTENT_IDS = ['image', 'gallery', 'table', 'file', 'callout', 'columns2', 'toggle', 'toc'];
+const CONTENT_IDS = ['image', 'gallery', 'table', 'calendar', 'file', 'callout', 'columns2', 'toggle', 'toc'];
 
 /** 读取最多四个最近命令，损坏的偏好不影响打开菜单。 */
 export function recentBlockIds(): string[] {
