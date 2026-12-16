@@ -2,6 +2,7 @@ import type { TranslationSchema } from '../types';
 
 export const es: TranslationSchema = {
   project: {
+    fit: 'Ajustar a la ventana',
     anchor: 'Título o ^ID de bloque',
     info: 'Detalles',
     owner: 'Responsable',

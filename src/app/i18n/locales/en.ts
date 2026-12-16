@@ -1,5 +1,6 @@
 export const en = {
   project: {
+    fit: 'Fit to window',
     anchor: 'Heading or ^block ID',
     info: 'Project details',
     owner: 'Owner',

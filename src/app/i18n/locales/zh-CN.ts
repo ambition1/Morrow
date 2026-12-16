@@ -8,6 +8,7 @@ import type { TranslationSchema } from '../types';
 /** 简体中文词典，与英文词典保持键和插值参数一致。 */
 export const zhCN: TranslationSchema = {
   project: {
+    fit: '适应窗口',
     anchor: '依据标题或 ^段落标识',
     info: '项目信息',
     owner: '负责人',

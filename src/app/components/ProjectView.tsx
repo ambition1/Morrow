@@ -1,8 +1,25 @@
 /** 功能：编辑项目图谱、依赖排期、审查与固定版本的交付记录。作者：xuanli。创建时间：2026-12-15 10:00:00。 */
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { z } from 'zod';
 import { strToU8, zipSync, unzipSync } from 'fflate';
-import { FolderTree, CalendarRange, PackageCheck } from 'lucide-react';
+import {
+  FolderTree,
+  CalendarRange,
+  PackageCheck,
+  FolderOpen,
+  Inbox,
+  FileText,
+  Plus,
+  Minus,
+  Maximize,
+  Upload,
+  ListTodo,
+  ClipboardCheck,
+  Users,
+  ListTree,
+  X,
+  Milestone,
+} from 'lucide-react';
 import { pageMarkdown, safeFileName } from '../../core/portability';
 import { fileIdsInDoc } from '../../core/doc';
 import { isEffectivelyTrashed } from '../../core/tree';
@@ -14,6 +31,7 @@ import { openPage } from '../router';
 import { displayTitle } from '../i18n/labels';
 import { t } from '../i18n';
 import { toast } from '../ui';
+import { Popover } from './Popover';
 import './project.css';
 
 /** 定稿固定正文和附件标识，后续编辑不改变历史交付。 */
@@ -88,6 +106,14 @@ export default function ProjectView({ id }: { id: string }) {
     page = state.pages[id]!;
   /** 当前激活的视图。 */
   const [tab, setTab] = useState(0);
+  /** 图谱工具浮层的触发元素与上下文。 */
+  const [tool, setTool] = useState<{ name: string; anchor: HTMLElement; topic?: string } | null>(null);
+  /** 画布缩放比例。 */
+  const [zoom, setZoom] = useState(1);
+  /** 复用原生附件选择并隐藏其浏览器外观。 */
+  const picker = useRef<HTMLInputElement>(null);
+  /** 可滚动的画布视口。 */
+  const viewport = useRef<HTMLDivElement>(null);
   /** 当前清单中显式选取的历史版本。 */
   const [chosen, setChosen] = useState<Record<string, string>>({});
   /** 校验磁盘内容，避免覆盖不兼容的数据。 */
@@ -255,239 +281,472 @@ export default function ProjectView({ id }: { id: string }) {
         update((d) => d.refs.push({ source, topic: '' }));
     }
   }
+  /** 以实际引用数计算枝干高度，单个收集箱也能保持在画布中心。 */
+  const branches = ['', ...data.topics].map((topic, index) => ({
+    topic,
+    index,
+    refs: data.refs.filter((ref) => ref.topic === topic),
+  }));
+  const graphHeight = Math.max(
+    380,
+    branches.reduce((sum, b) => sum + Math.max(85, b.refs.length * 54 + 22), 0),
+  );
+  const occupied = branches.reduce((sum, b) => sum + Math.max(85, b.refs.length * 54 + 22), 0);
+  let row = (graphHeight - occupied) / 2;
+  const layout = branches.map((b) => {
+    const height = Math.max(85, b.refs.length * 54 + 22);
+    const y = row + height / 2;
+    row += height;
+    return { ...b, y };
+  });
+  /** 点击节点或工具后展开局部表单。 */
+  function showTool(name: string, anchor: HTMLElement, topic?: string) {
+    setTool({ name, anchor, topic });
+  }
+  /** 生成相邻两列节点之间的平滑曲线。 */
+  function wire(x: number, y: number, endX: number, endY: number) {
+    const mid = (x + endX) / 2;
+    return `M${x},${y} C${mid},${y} ${mid},${endY} ${endX},${endY}`;
+  }
+  const topic = tool?.topic ?? '';
   const latest = [...new Map(data.versions.map((v) => [v.source, v])).values()];
   return (
-    <div className="page-scroll project-view">
-      <input
-        className="project-title"
-        aria-label={t('project.title')}
-        placeholder={t('project.title')}
-        defaultValue={page.title}
-        key={page.title}
-        onBlur={(e) => {
-          if (e.target.value !== page.title)
-            run({ type: 'page.rename', id, title: e.target.value, now: Date.now() });
-        }}
-      />
-      <nav>
-        {[FolderTree, CalendarRange, PackageCheck].map((Icon, i) => (
-          <button className="button" key={i} aria-pressed={tab === i} onClick={() => setTab(i)}>
-            <Icon size={16} />
-            {[t('project.graph'), t('project.schedule'), t('project.delivery')][i]}
-          </button>
-        ))}
-      </nav>
-      {tab === 0 && (
-        <div className="project-map">
-          <aside>
-            <details>
-              <summary>{t('project.info')}</summary>
-              <form
-                onSubmit={submit((f) =>
-                  update((d) => {
-                    d.owner = f('owner');
-                    d.deadline = f('deadline');
-                  }),
-                )}
-              >
-                <input
-                  key={data.owner}
-                  name="owner"
-                  placeholder={t('project.owner')}
-                  defaultValue={data.owner}
-                />
-                <label>
-                  {t('project.end')}
-                  <input key={data.deadline} type="date" name="deadline" defaultValue={data.deadline} />
-                </label>
-                <button>{t('project.save')}</button>
-              </form>
-            </details>
-            <h3>{t('project.task')}</h3>
-            {data.tasks.map((task) => (
-              <button className="project-worklink" key={task.id} onClick={() => setTab(1)}>
-                {task.name}
-                <small>
-                  {task.start} → {task.end}
-                </small>
-              </button>
-            ))}
-            {!data.tasks.length && <button onClick={() => setTab(1)}>＋ {t('project.task')}</button>}
-            <h3>{t('project.todos')}</h3>
-            {data.todos.map((v) => (
-              <label key={v.id}>
-                <input
-                  type="checkbox"
-                  checked={v.done}
-                  onChange={() =>
-                    update((d) => {
-                      const item = d.todos.find((i) => i.id === v.id);
-                      if (item) item.done = !item.done;
-                    })
-                  }
-                />
-                {v.name}
-              </label>
-            ))}
-            <form
-              onSubmit={submit(
-                (f) =>
-                  !!f('name') && update((d) => d.todos.push({ id: newId(), name: f('name'), done: false })),
-              )}
+    <div className={'page-scroll project-view' + (tab === 0 ? ' is-map' : '')}>
+      <header className="project-head">
+        <input
+          className="project-title"
+          aria-label={t('project.title')}
+          placeholder={t('project.title')}
+          defaultValue={page.title}
+          key={page.title}
+          onBlur={(e) => {
+            if (e.target.value !== page.title)
+              run({ type: 'page.rename', id, title: e.target.value, now: Date.now() });
+          }}
+        />
+        <nav>
+          {[FolderTree, CalendarRange, PackageCheck].map((Icon, i) => (
+            <button
+              className="button"
+              key={i}
+              aria-pressed={tab === i}
+              onClick={() => {
+                setTool(null);
+                setTab(i);
+              }}
             >
-              <input name="name" required placeholder={t('project.todos')} />
-              <button>＋</button>
-            </form>
-            <h3>{t('project.review')}</h3>
-            {data.reviews.map((v, i) => (
-              <p key={i}>
-                {v.name}{' '}
-                <select
-                  aria-label={t('project.review')}
-                  value={v.result}
-                  onChange={(e) =>
-                    update((d) => {
-                      const review = d.reviews[i];
-                      if (review) review.result = e.target.value;
-                    })
-                  }
-                >
-                  {[
-                    ...new Set([
-                      v.result,
-                      t('project.pending'),
-                      t('project.pass'),
-                      t('project.revise'),
-                      t('project.fail'),
-                    ]),
-                  ].map((result) => (
-                    <option key={result}>{result}</option>
-                  ))}
-                </select>
-                <small>
-                  {v.person} {v.date} {v.comment}
-                </small>
-                {sources.some((p) => p.id === v.source) && (
-                  <button onClick={() => openPage(v.source, null, v.anchor || null)}>
-                    {t('project.evidence')}
-                  </button>
-                )}
-              </p>
-            ))}
-            <details>
-              <summary>＋ {t('project.review')}</summary>{' '}
-              <form
-                onSubmit={submit(
-                  (f) =>
-                    !!f('name') &&
-                    update((d) =>
-                      d.reviews.push({
-                        name: f('name'),
-                        result: f('result'),
-                        person: f('person'),
-                        anchor: f('anchor'),
-                        comment: f('comment'),
-                        date: f('date'),
-                        source: f('source'),
-                      }),
-                    ),
-                )}
-              >
-                <input name="name" required placeholder={t('project.review')} />
-                <input name="anchor" placeholder={t('project.anchor')} />
-                <input name="comment" placeholder={t('project.comment')} />
-                <input name="person" placeholder={t('project.person')} />
-                <input type="date" name="date" aria-label={t('project.date')} />
-                <select name="result">
-                  {[t('project.pending'), t('project.pass'), t('project.revise'), t('project.fail')].map(
-                    (v) => (
-                      <option key={v}>{v}</option>
-                    ),
-                  )}
-                </select>
-                <select name="source">
-                  <option value="">{t('project.evidence')}</option>
-                  {options(sources)}
-                </select>
-                <button>{t('project.save')}</button>
-              </form>
-            </details>
-          </aside>
-          <section>
-            <h2>
-              {displayTitle(page)}
-              <small>{[data.stage, data.owner, data.deadline].filter(Boolean).join(' · ')}</small>
-            </h2>
-            <label className="button">
+              <Icon size={16} />
+              {[t('project.graph'), t('project.schedule'), t('project.delivery')][i]}
+            </button>
+          ))}
+        </nav>
+      </header>
+      {tab === 0 && (
+        <div className="project-world">
+          <div className="project-tools">
+            <button onClick={(e) => showTool('directory', e.currentTarget)}>
+              <ListTree />
+              {t('project.graph')}
+            </button>
+            <div />
+            <button onClick={(e) => showTool('topic', e.currentTarget)}>
+              <Plus />
+              {t('project.topic')}
+            </button>
+            <button onClick={() => picker.current?.click()}>
+              <Upload />
               {t('project.importFile')}
-              <input
-                type="file"
-                multiple
-                onChange={(e) => {
-                  const files = Array.from(e.target.files ?? []);
-                  e.target.value = '';
-                  void importFiles(files).catch((err) => toast(String(err), { tone: 'error' }));
-                }}
-              />
-            </label>
-            <div className="project-branches">
-              {['', ...data.topics].map((topic) => (
-                <article key={topic}>
-                  <b>{topic || t('project.inbox')}</b>
-                  {data.refs
-                    .filter((r) => r.topic === topic)
-                    .map((r) => (
-                      <div key={r.source}>
-                        <button
-                          disabled={!notes.some((p) => p.id === r.source)}
-                          onClick={() => openPage(r.source)}
-                        >
-                          {notes.find((p) => p.id === r.source)?.title || t('project.reference')}
-                        </button>
-                        <button
-                          aria-label={t('project.remove')}
-                          onClick={() =>
+            </button>
+          </div>
+          <input
+            ref={picker}
+            hidden
+            type="file"
+            multiple
+            onChange={(e) => {
+              const files = Array.from(e.target.files ?? []);
+              e.target.value = '';
+              void importFiles(files).catch((err) => toast(String(err), { tone: 'error' }));
+            }}
+          />
+          <div className="project-viewport" ref={viewport}>
+            <div className="project-plane" style={{ width: 894 * zoom, height: graphHeight * zoom }}>
+              <div className="project-scene" style={{ height: graphHeight, transform: `scale(${zoom})` }}>
+                <svg className="project-wires" width="894" height={graphHeight} aria-hidden="true">
+                  <path d={wire(182, graphHeight / 2, 210, graphHeight / 2)} />
+                  {layout.map((b) => (
+                    <g key={b.topic} className={'branch-tone tone-' + (b.index % 5)}>
+                      <path d={wire(395, graphHeight / 2, 458, b.y)} />
+                      {b.refs.map((ref, i) => (
+                        <path
+                          key={ref.source}
+                          d={wire(621, b.y, 672, b.y + (i - (b.refs.length - 1) / 2) * 54)}
+                        />
+                      ))}
+                    </g>
+                  ))}
+                </svg>
+                <aside className="project-stack">
+                  <div>
+                    <button onClick={() => setTab(1)}>
+                      <Milestone />
+                      {t('project.schedule')}
+                      <em>{data.tasks.length}</em>
+                    </button>
+                    {data.tasks.slice(0, 3).map((task) => (
+                      <button className="mini-item" key={task.id} onClick={() => setTab(1)}>
+                        {task.name}
+                        <small>{task.end.slice(5)}</small>
+                      </button>
+                    ))}
+                  </div>
+                  <div>
+                    <button onClick={(e) => showTool('todos', e.currentTarget)}>
+                      <ListTodo />
+                      {t('project.todos')}
+                      <em>{data.todos.length}</em>
+                    </button>
+                    {data.todos.slice(0, 3).map((v) => (
+                      <label key={v.id}>
+                        <input
+                          type="checkbox"
+                          checked={v.done}
+                          onChange={() =>
                             update((d) => {
-                              d.refs = d.refs.filter((i) => i.source !== r.source || i.topic !== topic);
+                              const item = d.todos.find((i) => i.id === v.id);
+                              if (item) item.done = !item.done;
+                            })
+                          }
+                        />
+                        {v.name}
+                      </label>
+                    ))}
+                  </div>
+                  <div>
+                    <button onClick={(e) => showTool('review', e.currentTarget)}>
+                      <ClipboardCheck />
+                      {t('project.review')}
+                      <em>{data.reviews.length}</em>
+                    </button>
+                    {data.reviews.slice(-2).map((v, i) => (
+                      <button
+                        key={i}
+                        className="mini-item"
+                        onClick={(e) => showTool('review', e.currentTarget)}
+                      >
+                        {v.name}
+                        <small>{v.result}</small>
+                      </button>
+                    ))}
+                  </div>
+                  <div>
+                    <button onClick={(e) => showTool('info', e.currentTarget)}>
+                      <Users />
+                      {t('project.info')}
+                      <em>›</em>
+                    </button>
+                    {data.owner && <small>{data.owner}</small>}
+                  </div>
+                </aside>
+                <button
+                  className="project-rootnode"
+                  style={{ top: graphHeight / 2 }}
+                  onClick={(e) => showTool('info', e.currentTarget)}
+                >
+                  <small>
+                    <FolderTree />
+                    {t('project.kind')}
+                  </small>
+                  <strong>{displayTitle(page)}</strong>
+                  {(data.owner || data.stage || data.deadline) && (
+                    <small>{[data.stage, data.owner, data.deadline].filter(Boolean).join(' · ')}</small>
+                  )}
+                </button>
+                {layout.map((b) => (
+                  <div key={b.topic} className={'branch-tone tone-' + (b.index % 5)}>
+                    <button
+                      className="project-topicnode"
+                      data-topic={b.topic}
+                      style={{ top: b.y }}
+                      onClick={(e) => showTool('reference', e.currentTarget, b.topic)}
+                    >
+                      {b.topic ? <FolderOpen /> : <Inbox />}
+                      <span>{b.topic || t('project.inbox')}</span>
+                      <em>{b.refs.length}</em>
+                      <Plus size={13} />
+                    </button>
+                    {b.refs.map((r, i) => {
+                      const source = notes.find((p) => p.id === r.source);
+                      return (
+                        <div
+                          className="project-leafnode"
+                          key={r.source}
+                          style={{ top: b.y + (i - (b.refs.length - 1) / 2) * 54 }}
+                        >
+                          <button disabled={!source} onClick={() => openPage(r.source)}>
+                            <FileText />
+                            <span>{source ? displayTitle(source) : t('project.reference')}</span>
+                          </button>
+                          <button
+                            title={t('project.remove')}
+                            aria-label={t('project.remove')}
+                            onClick={() =>
+                              update((d) => {
+                                d.refs = d.refs.filter(
+                                  (item) => item.topic !== b.topic || item.source !== r.source,
+                                );
+                              })
+                            }
+                          >
+                            <X size={12} />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+          <div className="project-zoom">
+            <button
+              aria-label="−"
+              disabled={zoom <= 0.5}
+              onClick={() => setZoom((z) => Math.max(0.5, z - 0.1))}
+            >
+              <Minus />
+            </button>
+            <output>{Math.round(zoom * 100)}%</output>
+            <button
+              aria-label="+"
+              disabled={zoom >= 1.6}
+              onClick={() => setZoom((z) => Math.min(1.6, z + 0.1))}
+            >
+              <Plus />
+            </button>
+            <button
+              title={t('project.fit')}
+              aria-label={t('project.fit')}
+              onClick={() => {
+                const el = viewport.current;
+                if (el)
+                  setZoom(
+                    Math.max(
+                      0.25,
+                      Math.min(1, (el.clientWidth - 32) / 894, (el.clientHeight - 32) / graphHeight),
+                    ),
+                  );
+              }}
+            >
+              <Maximize />
+            </button>
+          </div>
+          {tool && (
+            <Popover
+              anchor={tool.anchor}
+              label={t('project.graph')}
+              onClose={() => setTool(null)}
+              fitViewport
+            >
+              <div
+                className="project-editor"
+                onSubmit={(e) => {
+                  if (!e.defaultPrevented) return;
+                  setTool(null);
+                }}
+              >
+                {tool.name === 'directory' &&
+                  branches.map((b) => (
+                    <button
+                      key={b.topic}
+                      className="button"
+                      onClick={() => {
+                        setTool(null);
+                        const el = Array.from(
+                          viewport.current?.querySelectorAll<HTMLElement>('[data-topic]') ?? [],
+                        ).find((el) => el.dataset.topic === b.topic);
+                        el?.focus();
+                        el?.scrollIntoView({ block: 'nearest', inline: 'center' });
+                      }}
+                    >
+                      <FolderOpen size={14} />
+                      {b.topic || t('project.inbox')}
+                    </button>
+                  ))}
+                {tool.name === 'info' && (
+                  <>
+                    <h3>{t('project.info')}</h3>
+                    <form
+                      onSubmit={submit((f) =>
+                        update((d) => {
+                          d.owner = f('owner');
+                          d.deadline = f('deadline');
+                        }),
+                      )}
+                    >
+                      <input
+                        key={data.owner}
+                        name="owner"
+                        placeholder={t('project.owner')}
+                        defaultValue={data.owner}
+                      />
+                      <label>
+                        {t('project.end')}
+                        <input key={data.deadline} type="date" name="deadline" defaultValue={data.deadline} />
+                      </label>
+                      <button>{t('project.save')}</button>
+                    </form>
+                  </>
+                )}
+                {tool.name === 'todos' && (
+                  <>
+                    <h3>{t('project.todos')}</h3>
+                    {data.todos.map((v) => (
+                      <label key={v.id}>
+                        <input
+                          type="checkbox"
+                          checked={v.done}
+                          onChange={() =>
+                            update((d) => {
+                              const item = d.todos.find((i) => i.id === v.id);
+                              if (item) item.done = !item.done;
+                            })
+                          }
+                        />
+                        {v.name}
+                      </label>
+                    ))}
+                    <form
+                      onSubmit={submit(
+                        (f) =>
+                          !!f('name') &&
+                          update((d) => d.todos.push({ id: newId(), name: f('name'), done: false })),
+                      )}
+                    >
+                      <input name="name" required placeholder={t('project.todos')} />
+                      <button className="button">{t('project.save')}</button>
+                    </form>
+                  </>
+                )}
+                {tool.name === 'review' && (
+                  <>
+                    <h3>{t('project.review')}</h3>
+                    {data.reviews.map((v, i) => (
+                      <p key={i}>
+                        {v.name}{' '}
+                        <select
+                          aria-label={t('project.review')}
+                          value={v.result}
+                          onChange={(e) =>
+                            update((d) => {
+                              const review = d.reviews[i];
+                              if (review) review.result = e.target.value;
                             })
                           }
                         >
-                          ×
-                        </button>
-                      </div>
+                          {[
+                            ...new Set([
+                              v.result,
+                              t('project.pending'),
+                              t('project.pass'),
+                              t('project.revise'),
+                              t('project.fail'),
+                            ]),
+                          ].map((result) => (
+                            <option key={result}>{result}</option>
+                          ))}
+                        </select>
+                        <small>
+                          {v.person} {v.date} {v.comment}
+                        </small>
+                        {sources.some((p) => p.id === v.source) && (
+                          <button onClick={() => openPage(v.source, null, v.anchor || null)}>
+                            {t('project.evidence')}
+                          </button>
+                        )}
+                      </p>
                     ))}
-                  <form
-                    onSubmit={submit(
-                      (f) =>
-                        !!f('source') &&
-                        update((d) => {
-                          if (!d.refs.some((r) => r.source === f('source') && r.topic === topic))
-                            d.refs.push({ source: f('source'), topic });
-                        }),
-                    )}
-                  >
-                    <select required name="source" aria-label={t('project.reference')}>
-                      <option value="">{t('project.reference')}</option>
-                      {options(notes)}
-                    </select>
-                    <button>＋</button>
-                  </form>
-                </article>
-              ))}
-            </div>
-            <form
-              onSubmit={submit(
-                (f) =>
-                  !!f('name') &&
-                  update((d) => {
-                    if (!d.topics.includes(f('name'))) d.topics.push(f('name'));
-                  }),
-              )}
-            >
-              <input required name="name" placeholder={t('project.topic')} />
-              <button>＋</button>
-            </form>
-          </section>
+                    <form
+                      onSubmit={submit(
+                        (f) =>
+                          !!f('name') &&
+                          update((d) =>
+                            d.reviews.push({
+                              name: f('name'),
+                              result: f('result'),
+                              person: f('person'),
+                              anchor: f('anchor'),
+                              comment: f('comment'),
+                              date: f('date'),
+                              source: f('source'),
+                            }),
+                          ),
+                      )}
+                    >
+                      <input name="name" required placeholder={t('project.review')} />
+                      <input name="anchor" placeholder={t('project.anchor')} />
+                      <input name="comment" placeholder={t('project.comment')} />
+                      <input name="person" placeholder={t('project.person')} />
+                      <input type="date" name="date" aria-label={t('project.date')} />
+                      <select name="result">
+                        {[
+                          t('project.pending'),
+                          t('project.pass'),
+                          t('project.revise'),
+                          t('project.fail'),
+                        ].map((v) => (
+                          <option key={v}>{v}</option>
+                        ))}
+                      </select>
+                      <select name="source">
+                        <option value="">{t('project.evidence')}</option>
+                        {options(sources)}
+                      </select>
+                      <button>{t('project.save')}</button>
+                    </form>
+                  </>
+                )}
+                {tool.name === 'reference' && (
+                  <>
+                    <h3>{t('project.evidence')}</h3>
+                    <form
+                      onSubmit={submit(
+                        (f) =>
+                          !!f('source') &&
+                          update((d) => {
+                            if (!d.refs.some((r) => r.source === f('source') && r.topic === topic))
+                              d.refs.push({ source: f('source'), topic });
+                          }),
+                      )}
+                    >
+                      <select required name="source" aria-label={t('project.reference')}>
+                        <option value="">{t('project.reference')}</option>
+                        {options(notes)}
+                      </select>
+                      <button className="button">{t('project.save')}</button>
+                    </form>
+                  </>
+                )}
+                {tool.name === 'topic' && (
+                  <>
+                    <h3>{t('project.topic')}</h3>
+                    <form
+                      onSubmit={submit(
+                        (f) =>
+                          !!f('name') &&
+                          update((d) => {
+                            if (!d.topics.includes(f('name'))) d.topics.push(f('name'));
+                          }),
+                      )}
+                    >
+                      <input required name="name" placeholder={t('project.topic')} />
+                      <button className="button">{t('project.save')}</button>
+                    </form>
+                  </>
+                )}
+              </div>
+            </Popover>
+          )}
         </div>
       )}
       {tab === 1 && (
