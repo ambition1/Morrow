@@ -46,6 +46,7 @@ import { TopBar } from './TopBar';
 const EMPTY_DOC = emptyDoc();
 
 // canvases and database views load the first time one is opened
+const ProjectView = lazy(() => import('./ProjectView'));
 const CanvasView = lazy(() => import('./CanvasView').then((module) => ({ default: module.CanvasView })));
 const DatabaseView = lazy(() =>
   import('./database/DatabaseView').then((module) => ({ default: module.DatabaseView })),
@@ -139,6 +140,15 @@ export function PageView({ id, find, anchor }: { id: PageId; find: string | null
     Object.keys(page.extra).length === 0 &&
     addingFor !== id;
 
+  if (page.kind === 'project' && !unreadable && !trashed)
+    return (
+      <div className="view">
+        <TopBar page={page} editing={editing} menu={menu} />
+        <Suspense fallback={null}>
+          <ProjectView key={id} id={id} />
+        </Suspense>
+      </div>
+    );
   if (page.kind === 'canvas') {
     return (
       <div className="view">

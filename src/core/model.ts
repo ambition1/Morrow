@@ -13,8 +13,8 @@ export const MAX_TREE_DEPTH = 256;
 export type PageId = string;
 
 // journal holds daily notes, templates holds reusable pages, databases and canvases have their own views
-export type PageKind = 'page' | 'journal' | 'templates' | 'database' | 'canvas';
-export const PAGE_KINDS: readonly PageKind[] = ['page', 'journal', 'templates', 'database', 'canvas'];
+export type PageKind = 'page' | 'journal' | 'templates' | 'database' | 'canvas' | 'project';
+export const PAGE_KINDS: readonly PageKind[] = ['page', 'journal', 'templates', 'database', 'canvas', 'project'];
 
 export type PropType =
   'text' | 'number' | 'select' | 'multiSelect' | 'date' | 'checkbox' | 'url' | 'relation' | 'formula';

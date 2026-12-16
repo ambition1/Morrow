@@ -58,6 +58,16 @@ export function createBackup(state: WorkspaceState, now: Date, files: BackupFile
 export function referencedFileIds(state: WorkspaceState): Set<FileId> {
   const ids = new Set<FileId>();
   for (const doc of Object.values(state.docs)) for (const id of fileIdsInDoc(doc)) ids.add(id);
+  // 已交付版本继续引用原附件，即使来源笔记后来移除了附件。
+  for (const page of Object.values(state.pages)) {
+    const project = page.extra?.morrowProject;
+    if (page.kind !== 'project' || !isRecord(project) || !Array.isArray(project.versions)) continue;
+    for (const version of project.versions) {
+      if (isRecord(version) && typeof version.bundle === 'string') ids.add(version.bundle);
+      if (isRecord(version) && Array.isArray(version.files))
+        for (const file of version.files) if (typeof file === 'string') ids.add(file);
+    }
+  }
   return ids;
 }
 

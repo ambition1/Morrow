@@ -14,7 +14,7 @@ import {
 } from './frontmatter';
 
 export { MANAGED_KEYS };
-const FILE_KINDS = new Set<PageKind>(['journal', 'templates', 'database']);
+const FILE_KINDS = new Set<PageKind>(['journal', 'templates', 'database', 'project']);
 // a database property can not use a name morrow already gives a meaning to
 export function reservedPropertyName(name: string): boolean {
   return MANAGED_KEYS.has(name.trim()) || name.trim() === 'aliases';

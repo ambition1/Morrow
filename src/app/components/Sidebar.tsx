@@ -58,6 +58,7 @@ import { PAGE_DRAG_TYPE } from '../editor/PageLink';
 type DropZone = 'before' | 'inside' | 'after';
 
 export function pageIcon(page: PageMeta): LucideIcon {
+  if (page.kind === 'project') return FolderOpen;
   if (page.kind === 'journal') return BookOpen;
   if (page.kind === 'database') return Table2;
   if (page.kind === 'canvas') return LayoutDashboard;
@@ -72,6 +73,7 @@ export function PageIcon({ page }: { page: PageMeta }) {
   // each kind of page has its own colour when colourful pages are on
   const kind = page.dailyDate ? 'daily' : page.kind;
   const props = { size: 15, strokeWidth: 1.75, className: `icon-kind-${kind}` };
+  if (page.kind === 'project') return <FolderOpen {...props} />;
   if (page.kind === 'journal') return <BookOpen {...props} />;
   if (page.kind === 'database') return <Table2 {...props} />;
   if (page.kind === 'canvas') return <LayoutDashboard {...props} />;
@@ -83,6 +85,7 @@ export function PageIcon({ page }: { page: PageMeta }) {
 // the four kinds of page a person can make from the sidebar or a page's menu
 export function newPageEntries(parentId: PageId | null) {
   return [
+    { label: t('project.kind'), icon: FolderOpen, onSelect: () => createPage({ parentId, kind: 'project' }) },
     { label: t('sidebar.page'), icon: FileText, onSelect: () => createPage({ parentId }) },
     {
       label: t('sidebar.database'),

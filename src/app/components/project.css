@@ -1,0 +1,200 @@
+/* 功能：项目图谱、排期和交付的响应式布局。作者：xuanli。创建时间：2026-12-15 10:00:00。 */
+.project-view {
+  padding: var(--page-gutter);
+  color: var(--text);
+}
+.project-view nav,
+.project-view form,
+.project-view article > div {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.project-view nav {
+  margin: 12px 0 20px;
+}
+.project-view nav [aria-pressed='true'] {
+  color: var(--accent);
+  outline: 1px solid var(--accent);
+}
+.project-view .project-title {
+  font-size: var(--page-heading);
+  font-weight: 650;
+  width: 100%;
+  border: 0;
+}
+.project-view :is(input, select, button) {
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 6px 9px;
+  max-width: 100%;
+}
+.project-view button {
+  cursor: pointer;
+}
+.project-view small,
+.project-view aside label {
+  display: block;
+  color: var(--text-muted);
+}
+.project-map {
+  display: grid;
+  grid-template-columns: minmax(195px, 245px) 1fr;
+  gap: 24px;
+  background: radial-gradient(var(--border-strong) 1px, transparent 1px);
+  background-size: 15px 15px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 22px;
+}
+.project-map aside,
+.project-view article {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px;
+}
+.project-map aside {
+  align-self: start;
+}
+.project-view article {
+  margin: 10px 0;
+}
+.project-branches {
+  border-inline-start: 2px solid var(--border-strong);
+  padding-inline-start: 24px;
+}
+.project-branches article {
+  position: relative;
+}
+.project-branches article:before {
+  content: '';
+  position: absolute;
+  width: 24px;
+  left: -25px;
+  top: 24px;
+  border-top: 2px solid var(--border-strong);
+}
+.project-view form {
+  margin-top: 10px;
+}
+.project-view button:focus-visible,
+.project-view input:focus-visible,
+.project-view select:focus-visible {
+  outline: 2px solid var(--accent);
+}
+@media (max-width: 800px) {
+  .project-map {
+    grid-template-columns: 1fr;
+    padding: 10px;
+  }
+  .project-view {
+    padding: 14px;
+  }
+  .project-view :is(input, select, button) {
+    min-height: 44px;
+  }
+}
+.project-axis {
+  height: 12px;
+  border-radius: 6px;
+  background: var(--bg-sidebar);
+  margin: 8px 0;
+}
+.project-axis i {
+  display: block;
+  height: 100%;
+  min-width: 3px;
+  border-radius: 6px;
+}
+.project-view label.button input[type='file'] {
+  max-width: 190px;
+}
+.project-view details {
+  margin-block: 12px;
+}
+.project-view summary {
+  cursor: pointer;
+  color: var(--text-muted);
+}
+.project-map section,
+.project-map aside {
+  min-width: 0;
+}
+.project-view form input:not([type='checkbox']) {
+  min-width: 0;
+}
+.project-branches article > b {
+  color: var(--accent);
+}
+.project-view .project-axis {
+  display: block;
+}
+.project-map aside > h3 {
+  font-size: var(--text-md);
+  margin: 8px 0;
+}
+.project-map aside {
+  position: sticky;
+  top: 10px;
+}
+@media (max-width: 800px) {
+  .project-map aside {
+    position: static;
+  }
+}
+@media (min-width: 1001px) {
+  .project-map > section {
+    display: grid;
+    grid-template-columns: minmax(145px, 0.7fr) minmax(220px, 1.5fr);
+    align-content: center;
+    align-items: center;
+    column-gap: 24px;
+  }
+  .project-map > section > h2 {
+    grid-column: 1;
+    grid-row: 1;
+    position: relative;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    padding: 14px;
+    font-size: var(--text-md);
+  }
+  .project-map > section > h2:after {
+    content: '';
+    position: absolute;
+    left: 100%;
+    top: 50%;
+    width: 24px;
+    border-top: 2px solid var(--border-strong);
+  }
+  .project-map .project-branches {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  .project-map > section > label {
+    grid-column: 1;
+    font-size: var(--text-sm);
+    display: grid;
+  }
+  .project-map > section > form {
+    grid-column: 2;
+  }
+  .project-map > section input[type='file'] {
+    width: 100%;
+  }
+}
+.project-worklink {
+  display: block;
+  width: 100%;
+  text-align: start;
+  margin-block: 5px;
+}
+.project-map h2 small {
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
